@@ -21,7 +21,7 @@ class DoubleConv(nn.Module):
     # Apply convolutions to the input tensor
     return self.layers(x)
     
-class Down(nn.Module):
+class Encoder(nn.Module):
   def __init__(self, in_channels, out_channels):
     super().__init__()
     
@@ -34,7 +34,7 @@ class Down(nn.Module):
   def forward(self, x):
     return self.layers(x)
   
-class Up(nn.Module):
+class Decoder(nn.Module):
   def __init__(self, in_channels, skip_channels, out_channels):
     super().__init__()
     
@@ -56,7 +56,9 @@ class Up(nn.Module):
     # double the dimensions of the feature map
     x = self.upsample(x)
     
+    # skip connection from encoder to decoder
     # combine decoder features with high-res encoder features
+    # the concatenation is done along the channel dimension (dim=1)
     x = torch.cat([skip, x], dim=1)
     
     # process combined features using 2 convolutions
@@ -67,20 +69,20 @@ class UNet(nn.Module):
   def __init__(self, in_channels=1, out_channels=1):
     super().__init__()
     
-    #Encoder
+    # Encoder
     self.inc = DoubleConv(in_channels, 32)
-    self.down1 = Down(32, 64)
-    self.down2 = Down(64, 128)
-    self.down3 = Down(128, 256)
+    self.down1 = Encoder(32, 64)
+    self.down2 = Encoder(64, 128)
+    self.down3 = Encoder(128, 256)
     
     # Bottleneck
-    self.down4 = Down(256, 512)
+    self.down4 = Encoder(256, 512)
     
     # Decoder
-    self.up1 = Up(512, 256, 256)
-    self.up2 = Up(256, 128, 128)
-    self.up3 = Up(128, 64, 64)
-    self.up4 = Up(64, 32, 32)
+    self.up1 = Decoder(512, 256, 256)
+    self.up2 = Decoder(256, 128, 128)
+    self.up3 = Decoder(128, 64, 64)
+    self.up4 = Decoder(64, 32, 32)
     
     self.outc = nn.Conv2d(32, out_channels, kernel_size=1)
     
