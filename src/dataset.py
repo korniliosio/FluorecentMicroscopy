@@ -96,8 +96,12 @@ def normalize_percentile(image, stride=8):
 def normalize_input(x, stride=8):
   return normalize_percentile(x, stride)
 
-def normalize_target(y, stride=8):
-  return normalize_percentile(y, stride)
+def normalize_target(y, target_scale=None, stride=8):
+  if target_scale == None:
+    return normalize_percentile(y, stride)
+  else:
+    y = y.astype(np.float32)
+    return np.clip(y / target_scale, 0, 1)
 
 def augment_pair(x, y):
   # Apply random image augmentation
@@ -122,7 +126,8 @@ def augment_pair(x, y):
   return x.copy(), y.copy()
 
 class MicroscopyDataset(Dataset):
-  def __init__(self, pairs, raw_dir, patch_size=256, crop='random', augment=False):
+  def __init__(self, pairs, raw_dir, patch_size=256, crop='random', augment=False, target_scale=None):
+    
     # Store a copy of the image pairs with sequential indices
     self.pairs = pairs.reset_index(drop=True)
     
@@ -133,6 +138,7 @@ class MicroscopyDataset(Dataset):
     self.patch_size = patch_size
     self.crop = crop
     self.augment = augment
+    self.target_scale = target_scale
     
   def __len__(self):
     # Return the number of pairs in the dataset
@@ -152,7 +158,7 @@ class MicroscopyDataset(Dataset):
     
     # Apply Normalization
     x = normalize_input(x)
-    y = normalize_target(y)
+    y = normalize_target(y, target_scale=self.target_scale)
     
     # Apply cropping
     
