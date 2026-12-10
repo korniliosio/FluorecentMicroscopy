@@ -83,33 +83,21 @@ def nucleus_aware_crop(x, y, patch_size, percentile = 95):
   return x_crop, y_crop
 
 
-def normalize_input(x, stride=8):
-  # convert the image from uint16 to float 32 for easier computations
-  x = x.astype(np.float32)
-  
-  # Sample some pixels to reduce computation
-  sampled = x[::stride, ::stride]
-  
-  p1, p99 = np.percentile(sampled, [1,99])
-  
-  # Prevent invalid norm range
-  if p99 <= p1:
+def normalize_percentile(image, stride=8):
+  image = image.astype(np.float32)
+  sampled = image[::stride, ::stride]
+  p1, p99 = np.percentile(sampled, [1, 99])
+
+  if not np.isfinite(p1) or not np.isfinite(p99) or p99 <= p1:
     raise ValueError('Invalid normalization range')
-  
-  # scale pixel intensities using the 1st and 99th percentile
-  x = np.float32((x - p1) / (p99 - p1))
-  return x
 
-def normalize_target(y, scale):
-  if scale <= 0:
-    raise ValueError('Invalid Target Scale')
-  
-  y = y.astype(np.float32) / scale
-  
-  return y
+  return np.float32((image - p1) / (p99 - p1))
 
-def denormalize_target(y, scale):
-  return y * scale
+def normalize_input(x, stride=8):
+  return normalize_percentile(x, stride)
+
+def normalize_target(y, stride=8):
+  return normalize_percentile(y, stride)
 
 def augment_pair(x, y):
   # Apply random image augmentation
@@ -134,7 +122,7 @@ def augment_pair(x, y):
   return x.copy(), y.copy()
 
 class MicroscopyDataset(Dataset):
-  def __init__(self, pairs, raw_dir, target_scale, patch_size=256, crop='random', augment=False):
+  def __init__(self, pairs, raw_dir, patch_size=256, crop='random', augment=False):
     # Store a copy of the image pairs with sequential indices
     self.pairs = pairs.reset_index(drop=True)
     
@@ -142,7 +130,6 @@ class MicroscopyDataset(Dataset):
     self.raw_dir = Path(raw_dir)
     
     # Normalization stats
-    self.target_scale = target_scale
     self.patch_size = patch_size
     self.crop = crop
     self.augment = augment
@@ -165,7 +152,7 @@ class MicroscopyDataset(Dataset):
     
     # Apply Normalization
     x = normalize_input(x)
-    y = normalize_target(y, self.target_scale)
+    y = normalize_target(y)
     
     # Apply cropping
     
