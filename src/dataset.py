@@ -99,7 +99,7 @@ def normalize_input(x, stride=8):
 def normalize_target(y, target_scale=None, stride=8):
   if target_scale is None:
     # If no target scale is provided, normalize to [0, 1] using percentile normalization
-    y = normalize_percentile(y, stride)
+    return normalize_percentile(y, stride)
   y = y.astype(np.float32)
   return y / target_scale 
 
