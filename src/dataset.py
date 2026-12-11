@@ -97,11 +97,11 @@ def normalize_input(x, stride=8):
   return normalize_percentile(x, stride)
 
 def normalize_target(y, target_scale=None, stride=8):
-  if target_scale == None:
-    return normalize_percentile(y, stride)
-  else:
-    y = y.astype(np.float32)
-    return np.clip(y / target_scale, 0, 1)
+  y = y.astype(np.float32)
+  return y / target_scale 
+
+def denormalize_target(y, target_scale):
+  return y * target_scale
 
 def augment_pair(x, y):
   # Apply random image augmentation
@@ -158,7 +158,7 @@ class MicroscopyDataset(Dataset):
     
     # Apply Normalization
     x = normalize_input(x)
-    y = normalize_target(y, target_scale=self.target_scale)
+    y = normalize_target(y, self.target_scale)
     
     # Apply cropping
     

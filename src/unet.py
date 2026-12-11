@@ -70,21 +70,21 @@ class UNet(nn.Module):
     super().__init__()
     
     # Encoder
-    self.inc = DoubleConv(in_channels, 64)
-    self.down1 = Encoder(64, 128)
-    self.down2 = Encoder(128, 256)
-    self.down3 = Encoder(256, 512)
+    self.inc = DoubleConv(in_channels, 32)
+    self.down1 = Encoder(32, 64)
+    self.down2 = Encoder(64, 128)
+    self.down3 = Encoder(128, 256)
     
     # Bottleneck
-    self.down4 = Encoder(512, 1024)
+    self.down4 = Encoder(256, 512)
     
     # Decoder
-    self.up1 = Decoder(1024, 512, 512)
-    self.up2 = Decoder(512, 256, 256)
-    self.up3 = Decoder(256, 128, 128)
-    self.up4 = Decoder(128, 64, 64)
+    self.up1 = Decoder(512, 256, 256)
+    self.up2 = Decoder(256, 128, 128)
+    self.up3 = Decoder(128, 64, 64)
+    self.up4 = Decoder(64, 32, 32)
     
-    self.outc = nn.Conv2d(64, out_channels, kernel_size=1)
+    self.outc = nn.Conv2d(32, out_channels, kernel_size=1)
     
     
   def forward(self, x):
