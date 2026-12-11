@@ -83,10 +83,10 @@ def nucleus_aware_crop(x, y, patch_size, percentile = 95):
   return x_crop, y_crop
 
 
-def normalize_percentile(image, stride=8):
+def normalize_percentile(image, stride=8, low=1, high=99):
   image = image.astype(np.float32)
   sampled = image[::stride, ::stride]
-  p1, p99 = np.percentile(sampled, [1, 99])
+  p1, p99 = np.percentile(sampled, [low, high])
 
   if not np.isfinite(p1) or not np.isfinite(p99) or p99 <= p1:
     raise ValueError('Invalid normalization range')
@@ -97,6 +97,9 @@ def normalize_input(x, stride=8):
   return normalize_percentile(x, stride)
 
 def normalize_target(y, target_scale=None, stride=8):
+  if target_scale is None:
+    # If no target scale is provided, normalize to [0, 1] using percentile normalization
+    y = normalize_percentile(y, stride)
   y = y.astype(np.float32)
   return y / target_scale 
 
