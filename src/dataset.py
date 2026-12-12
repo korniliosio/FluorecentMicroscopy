@@ -53,34 +53,41 @@ def center_crop(x, y, patch_size):
 
 def nucleus_aware_crop(x, y, patch_size, percentile = 95):
   if x.shape != y.shape:
-        raise ValueError('Input and Target must have the same size')
-    
+    raise ValueError('Input and Target must have the same size')
+  if x.ndim != 2 or patch_size <= 0:
+    raise ValueError('Input and Target must be 2-D images')
+
   h, w = x.shape
-  
-  # Ensure Patch fits in the image
-  if h < patch_size | w < patch_size:
+  if h < patch_size or w < patch_size:
     raise ValueError('Patch Size exceeds image dimensions')
-    
-  # identify pixels that surpass the threshold
-  threshold = np.percentile(y, percentile)
-  candidates = np.argwhere(y > threshold)
-  
-  # fallback if no candidates are found
+  if not 0 <= percentile <= 100:
+    raise ValueError('Percentile must be between 0 and 100')
+
+  # Use bright, finite target pixels as possible nucleus locations.
+  valid = np.isfinite(y)
+  if not np.any(valid):
+    return random_crop(x, y, patch_size)
+  threshold = np.percentile(y[valid], percentile)
+  candidates = np.argwhere(valid & (y >= threshold))
   if len(candidates) == 0:
     return random_crop(x, y, patch_size)
-  
-  # Randomly select a bright pixel as the center of the patch
-  cy, cx = candidates[np.random.randint(len(candidates))]
-  
-  # Prevent the crop from exceeding image boundaries
-  top = np.clip(cy - patch_size // 2, 0, h - patch_size)
-  left = np.clip(cx - patch_size // 2, 0, w - patch_size)
-  
-  # select the patch from both input and target 
-  x_crop = x[top:top+patch_size, left:left+patch_size]
-  y_crop = y[top:top+patch_size, left:left+patch_size]
-  
-  return x_crop, y_crop
+
+  # Score the complete crop around each candidate, avoiding isolated hot pixels.
+  top = np.clip(candidates[:, 0] - patch_size // 2, 0, h - patch_size)
+  left = np.clip(candidates[:, 1] - patch_size // 2, 0, w - patch_size)
+  signal = np.nan_to_num(y.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+  integral = np.pad(signal, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+  scores = (integral[top + patch_size, left + patch_size]
+            - integral[top, left + patch_size]
+            - integral[top + patch_size, left]
+            + integral[top, left])
+
+  # Randomize among the strongest regions to retain useful augmentation.
+  best = np.flatnonzero(scores >= np.percentile(scores, 90))
+  selected = best[np.random.randint(len(best))]
+  top, left = int(top[selected]), int(left[selected])
+  return (x[top:top + patch_size, left:left + patch_size],
+          y[top:top + patch_size, left:left + patch_size])
 
 
 def normalize_percentile(image, stride=8, low=1, high=99):
